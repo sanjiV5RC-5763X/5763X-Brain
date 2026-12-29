@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5763X · V5 Brain</title>
+<style>
+:root{color-scheme:dark;--bg:#080f1b;--ink:#f4f8ff;--soft:#aec3dc;--mint:#58efc6;--rule:#26364b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:16px/1.5 system-ui,sans-serif;color:var(--ink)}
+main{width:min(94%,900px);margin:clamp(18px,5vh,60px) auto}
+header,.tools,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:20px}h1{font-size:clamp(22px,4vw,32px);font-weight:660;letter-spacing:-.035em;margin:0}
+header span{font:600 12px ui-monospace,monospace;letter-spacing:.1em;color:var(--mint)}
+#screen{position:relative;aspect-ratio:2;margin:4px;border-radius:10px;background:#08121f;box-shadow:0 0 0 4px #2c4059,0 15px 50px #0005;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+button{font:inherit;color:var(--ink);background:#20334b;cursor:pointer;border:0;border-radius:7px;padding:8px 16px;touch-action:manipulation}
+button:hover{background:#324962}
+button:focus-visible,input:focus-visible{outline:3px solid #ffbe63;outline-offset:1px}
+#screen button{position:absolute;background:transparent;border-radius:1cqw;padding:0;outline-offset:-2px}
+#screen button:hover{background:#ffffff13}
+.tools{margin:20px 0 12px;gap:12px;flex-wrap:nowrap;font-size:14px}
+.tools button{min-width:78px}
+#timeline{width:100%;flex:1;min-width:50px;accent-color:var(--mint);cursor:pointer}
+#clock{font:14px ui-monospace,monospace;color:var(--soft);font-variant-numeric:tabular-nums}
+#notes{border-top:1px solid var(--rule);margin-top:18px;padding-top:15px}p{margin:0;color:var(--soft);font-size:15px}
+#title{font-size:16px;margin:0 0 6px;font-weight:620}
+#legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:14px;color:var(--soft)}
+#legend span:before{content:"";background:var(--k);display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:495px){.tools{gap:6px;font-size:13px}#clock{font-size:12px}.tools button{min-width:0;padding:7px 9px}#legend{gap:8px}header span{font-size:10px}#notes p{font-size:14px}}
+
+details{border-top:1px solid var(--rule);margin-top:18px;padding:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--mint)}
+details p{margin:10px 0}
+details details{padding:10px 0;font-size:14px}
+details details summary{color:var(--soft)}
+code{color:var(--ink)}
+#routine{display:block;margin-top:14px;font-weight:600;font-size:14px}
+textarea{background:#101f32;border:1px solid #324962;border-radius:9px;color:#e1efff;display:block;font:15px/1.65 ui-monospace,monospace;width:100%;padding:14px;margin:8px 0;resize:vertical;outline-color:var(--mint)}
+#message,.help{font-size:14px}
+.editbuttons{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;font-size:14px}
+#save{background:var(--mint);color:var(--bg);font-weight:650}
+button:disabled{opacity:.5;cursor:default}
+#screen button:disabled:hover{background:transparent}
+</style>
+</head>
+<body>
+<main>
+<header><h1>5763X &nbsp;·&nbsp; V5 Brain</h1><span>OFFLINE SIMULATOR</span></header>
+<div id="screen" role="group" aria-label="V5 touchscreen">
+<canvas width="1440" height="720" aria-label="V5 display with autonomous previews, individual motor temperatures and odometry"></canvas>
+</div>
+<div class="tools" id="playback">
+<button id="play">Replay</button>
+<input id="timeline" type="range" min="0" max="258" value="258" aria-label="Preview position">
+<output id="clock">0.0 s</output>
+</div>
+<section id="notes">
+<button id="example" style="margin:0 0 12px;font-size:14px" hidden>Show solo motors</button>
+<h2 id="title"></h2><p id="info"></p>
+<div id="legend"><span style="--k:#58efc6">Forward</span><span style="--k:#ffbe63">Reverse</span><span style="--k:#6684a6">Upcoming</span><span style="--k:#fff">Robot</span></div>
+</section>
+<div id="status" class="sr" aria-live="polite"></div>
+<details id="editor">
+<summary>Edit auton code</summary>
+<p>Change a command below to preview it. Use inches and absolute headings in degrees. Positive turns go clockwise. A negative distance drives backward.</p>
+<label for="commands" id="routine"></label>
+<textarea spellcheck="false" id="commands" rows="5" autocomplete="off" autocapitalize="off"></textarea>
+<div id="message" role="status"></div>
+<div class="editbuttons">
+<button id="reset">Reset tile</button>
+<button id="load">Open auton_code.hpp</button>
+<input id="file" hidden type="file" accept=".hpp,.txt">
+<button id="save">Save auton_code.hpp</button>
+</div>
+<p class="help">To use edits on your V5, save all six routines to <code>include/auton_code.hpp</code> and rebuild in PROS. Browser changes stay local until you save. Open the header again to preview later edits.</p>
+<details><summary>Command examples</summary>
+<p><code>drive(24, 100)</code> drives 24 inches at power 100. <code>turn(-45)</code> faces −45°. <code>turn(45, 90, true)</code> chains into the next move. <code>leftSwing(90, 127, 25)</code> and <code>rightSwing(-90)</code> draw arcs. <code>ramp(24, 30, 6)</code> starts at 30 and switches to 127 after 6 inches. <code>lift(800)</code> starts the cascade. <code>waitMs(100)</code> pauses for 100 ms. Enter literal values separated by commas.</p>
+</details>
+</details>
+</main>
+<script>
+'use strict';
+// Only the literal command syntax in auton_code.hpp is accepted. No C++ or JS
+// from an imported file is executed. The robot uses its own C++ compiler.
+const original="#pragma once\n#include \"route_types.hpp\"\n\n// Edit the six routines here. The Brain draws and executes these same commands.\n// Distances are inches. Angles are absolute degrees, positive clockwise.\n// A true third argument to drive or turn requests quick chaining.\nnamespace routes {\ninline constexpr Step driveSteps[] = {\n  lift(800), waitMs(100),\n  leftSwing(90, 127, 25, true),\n  drive(12), drive(-12, 80),\n  turn(35), drive(33),\n  turn(180), drive(23), drive(-18),\n  turn(130), drive(38),\n  turn(-90), drive(25)\n};\n\ninline constexpr Step turnSteps[] = {\n  lift(800), waitMs(100),\n  drive(10), drive(-10), turn(45), drive(20),\n  turn(20, 90, false, true), drive(10)\n};\n\ninline constexpr Step scanSteps[] = {\n  drive(24), turn(45), turn(-45), turn(0), drive(-24)\n};\n\ninline constexpr Step speedSteps[] = {\n  ramp(24, 30, 6), turn(45), turn(-45), turn(0), ramp(-24, 30, -6)\n};\n\ninline constexpr Step swingSteps[] = {\n  leftSwing(90)\n};\n\ninline constexpr Step chainSteps[] = {\n  drive(24), turn(45, 90, true), turn(-45, 90, true), turn(0), drive(-24)\n};\n\ninline constexpr Route all[] = {\n  route(\"Drive\", driveSteps), route(\"Turn\", turnSteps),\n  route(\"Scan\", scanSteps), route(\"Speed\", speedSteps),\n  route(\"Swing\", swingSteps), route(\"Chain\", chainSteps)\n};\n}  // namespace routes\n";
+const spec={
+ drive:['n','p','b','b'],turn:['n','p','b','b'],leftSwing:['n','p','o','b'],
+ rightSwing:['n','p','o','b'],waitMs:['m'],lift:['n','r'],ramp:['n','p','n','p']
+};
+const required={ramp:3};
+function parseStep(label,body){
+ const schema=Object.hasOwn(spec,label)&&spec[label], parts=body.split(',').map(v=>v.trim());
+ if(!schema)throw Error('Unknown command '+label+'.');
+ if(parts.length<(required[label]||1)||parts.length>schema.length)throw Error('Check the arguments for '+label+'.');
+ const args=parts.map((v,i)=>{
+   let type=schema[i], n=Number(v);
+   if(type==='b'&&/^(true|false)$/.test(v))return v==='true';
+   if(type==='n'&&/^[+-]?(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)$/.test(v)&&n>=-10000&&n<=(label==='lift'?60000:10000))return n;
+   if('porm'.includes(type)&&/^(?:0|[1-9]\d*)$/.test(v)&&n>=(type==='o'||type==='m'?0:1)&&n<=({p:127,o:126,r:600,m:60000}[type]))return n;
+   throw Error('Check argument '+(i+1)+' of '+label+'('+body+').');
+ });
+ let [target,speed=label==='turn'?90:127,third,fourth]=args;
+ const swing=label.endsWith('Swing'), ramp=label==='ramp', right=label==='rightSwing';
+ const other=ramp?(fourth??127):swing?(third??0):0;
+ const chain=swing?!!fourth:(label==='drive'||label==='turn')&&!!third;
+ if(label==='drive'&&!target)throw Error('Use a nonzero drive distance.');
+ if(swing&&other>=speed)throw Error('Opposite power must be smaller than swing power.');
+ if(ramp&&!(third/target>0&&third/target<1))throw Error('The ramp switch must fall between zero and the signed target.');
+ return {label,target,speed,swing,ramp,right,chain,other,split:ramp?third:0};
+}
+function readCommands(str){
+ if(/\\[ \t]*$/m.test(str))throw Error('Remove the backslash at the end of the line.');
+ let body=str.replace(/\/\/[^\n]*/g,'').trim(),out=[];
+ while(body){
+  const m=body.match(/^([A-Za-z]\w*)\s*\(([^()]*)\)\s*(,|$)/);
+  if(!m)throw Error('Separate commands with commas. Check “'+body.slice(0,24)+'”.');
+  out.push(parseStep(m[1],m[2]));body=body.slice(m[0].length).trim();
+  if(out.length>256)throw Error('Use at most 256 steps per tile.');
+ }
+ if(!out.length)throw Error('Enter at least one command.');
+ if(out.at(-1).chain)throw Error('The last motion needs a normal wait. Remove the final chain flag.');
+ return out;
+}
+function readHeader(src){
+ const clean=src.replace(/\/\/[^\n]*/g,'').trim();
+ const prefix=/^#pragma\s+once\s+#include\s+"route_types.hpp"\s+namespace\s+routes\s*\{\s*/;
+ if(!prefix.test(clean))throw Error('Open the project’s auton_code.hpp file.');
+ let rest=clean.replace(prefix,''),defs=new Map();
+ const array=/^inline\s+constexpr\s+Step\s+(\w+)\s*\[\s*\]\s*=\s*\{([^{}]+)\}\s*;\s*/;
+ let m;
+ while((m=rest.match(array))){
+  if(defs.has(m[1]))throw Error('Duplicate routine.');
+  defs.set(m[1],m[2].trim());rest=rest.slice(m[0].length);
+ }
+ const list=rest.match(/^inline\s+constexpr\s+Route\s+all\s*\[\s*\]\s*=\s*\{([^{}]+)\}\s*;\s*\}$/);
+ if(!list)throw Error('Keep the six Step arrays and the Route table from the project.');
+ let rows=list[1].trim(), entries=[];
+ while(rows){
+   let m=rows.match(/^route\(\s*"([\w -]{1,8})"\s*,\s*(\w+)\s*\)\s*(,|$)/);
+   if(!m||!defs.has(m[2]))throw Error('Check tile names and the six route references.');
+   entries.push({name:m[1],body:defs.get(m[2])});defs.delete(m[2]);rows=rows.slice(m[0].length).trim();
+ }
+ if(entries.length!==6||defs.size)throw Error('Use exactly six different route arrays.');
+ return entries;
+}
+function writeHeader(routes){
+ let i=0,j=0;
+ return original.replace(/(inline constexpr Step \w+\[\] = \{)[^}]+\}/g,(_,open)=>open+'\n  '+routes[i++].body.trim().replace(/\n\s*/g,'\n  ')+'\n}')
+  .replace(/route\("[^"]+",/g,()=>'route("'+routes[j++].name+'",');
+}
+const deg=Math.PI/180;
+function delta(d){d%=360;return d>180?d-360:d< -180?d+360:d}
+function advance([x,y,a],s,f){
+ if(s.ramp){
+   const q=s.split/s.target,t=q*s.other/(q*s.other+(1-q)*s.speed);
+   f=f<t?q*f/t:q+(1-q)*(f-t)/(1-t);
+ }
+ if(s.label==='drive'||s.ramp)return [x+s.target*f*Math.sin(a*deg),y+s.target*f*Math.cos(a*deg),a];
+ if(s.label==='turn'||s.swing){
+   const b=a+delta(s.target-a)*f, r=s.swing?(s.right?-6:6)*(s.speed+s.other)/(s.speed-s.other):0;
+   return [x+r*(Math.cos(a*deg)-Math.cos(b*deg)),y+r*(Math.sin(b*deg)-Math.sin(a*deg)),b];
+ }
+ return [x,y,a];
+}
+function duration(a,s){
+ if(s.label==='waitMs')return s.target;
+ if(s.label==='lift')return 0;
+ let settle=s.chain?80:250;
+ if(s.label==='turn'||s.swing)return settle+50+Math.floor(8*Math.abs(delta(s.target-a))*(s.swing?127/(s.speed-s.other):90/s.speed));
+ let d=s.ramp?Math.abs(s.split):Math.abs(s.target);
+ return settle+Math.floor(32*(d*127/s.speed+(s.ramp?(Math.abs(s.target)-d)*127/s.other:0)));
+}
+function caption(s,prev){
+ if(s.label==='waitMs'&&prev?.label==='lift')return 'Lift '+prev.target;
+ if(s.label==='waitMs')return 'Wait '+s.target+' ms';
+ if(s.swing||s.label==='turn')return (s.swing?'Swing ':'Turn ')+s.target+' deg';
+ return (s.target<0?'Back ':'Drive ')+Math.abs(s.target)+' in';
+}
+function makeRoute({name,body}){
+ const steps=readCommands(body),events=[],lines=[];
+ let pose=[0,0,0],ms=0,l=0,r=0,b=0,t=0;
+ for(const [i,s] of steps.entries()){
+   const rev=s.swing?(delta(s.target-pose[2])<0)!==s.right:(s.label==='drive'||s.ramp)&&s.target<0;
+   const d=duration(pose[2],s);
+   events.push({pose,ms,d,s,rev,msg:caption(s,steps[i-1])});
+   for(let j=1;j<=12;j++){
+     const [x,y]=advance(pose,s,j/12);
+     l=Math.min(x,l);r=Math.max(x,r);b=Math.min(y,b);t=Math.max(y,t);
+   }
+   const n=s.swing?16:1;
+   for(let j=1;j<=n;j++)lines.push([advance(pose,s,(j-1)/n),advance(pose,s,j/n),i,rev]);
+   pose=advance(pose,s,1);ms+=d;
+ }
+ const z=Math.min(232/Math.max(1,r-l),124/Math.max(1,t-b));
+ const xy=([x,y])=>[Math.round(131-(l+r)*z*.5+x*z),Math.round(75+(b+t)*z*.5-y*z)];
+ const path=lines.map(([u,v,i,rev])=>[...xy(u),...xy(v),i,rev]);
+ // Calculate on demand, even for long programs containing many waits.
+ const length=Math.ceil(ms/50)+1;
+ function at(index){
+   let time=index*50;
+   if(time>=ms)return [...xy(pose),pose[2],steps.length-1,false,'End  '+Math.round(delta(pose[2]))+' deg',...pose.slice(0,2)];
+   let i=events.findIndex(e=>time<e.ms+e.d),e=events[i];
+   let p=advance(e.pose,e.s,(time-e.ms)/e.d);
+   return [...xy(p),p[2],i,e.rev,e.msg,p[0],p[1]];
+ }
+ return {name,body,path,frames:{length,at}};
+}
+
+const model={"tabs": [[69, 2, 80, 36], [153, 2, 80, 36], [237, 2, 80, 36]], "motors": [[15, "L front"], [14, "L back"], [16, "R front"], [17, "R back"], [10, "R top"], [9, "R bottom"], [1, "L top"], [2, "L bottom"]], "map": [212, 42, 262, 150], "buttons": [[6, 42, 96, 46], [107, 42, 96, 46], [6, 94, 96, 46], [107, 94, 96, 46], [6, 146, 96, 46], [107, 146, 96, 46]]};
+model.routes=readHeader(original).map(makeRoute);
+const $=s=>document.querySelector(s), screenBox=$('#screen'), canvas=$('canvas'),ctx=canvas.getContext('2d');
+const ink='#f4f8ff',mint='#58efc6',base='#08121f',panel='#101f32',grid='#20334b',muted='#abc0d9',
+      sky='#78baff',red='#ba2947',azure='#175ac9',gold='#ffbe63';
+const blue=[false,true,false,true,false,true], names=['Tiles','Motors','Odom'];
+const timeline=$('#timeline'), play=$('#play'), clock=$('#clock');
+const rad=Math.PI/180;
+let page=0,id=0,selected=-1,frame=model.routes[0].frames.length-1,playing=false,started=0;
+ctx.scale(3,3);
+function rect(b,color,r=6){
+ const [x,y,w,h]=b;
+ ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()
+}
+function text(b,s,color=ink,size=14,weight=500){
+ const [x,y,w,h]=b;
+ ctx.font=weight+' '+size+'px Arial, "Liberation Sans", sans-serif';ctx.fillStyle=color;
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x+w/2,y+h/2+0.5,w-3)
+}
+function line(x,y,u,v,k,w){
+ ctx.beginPath();ctx.lineCap='round';ctx.strokeStyle=k;ctx.lineWidth=w;
+ ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
+}
+function hitBox(b,label,fn){
+ const [x,y,w,h]=b,e=document.createElement('button');
+ e.type='button';e.setAttribute('aria-label',label);
+ Object.assign(e.style,{left:x/4.8+'%',top:y/2.4+'%',width:w/4.8+'%',height:h/2.4+'%'});
+ e.onclick=fn;screenBox.appendChild(e);return e
+}
+const tabs=model.tabs.map((b,i)=>hitBox(b,names[i],()=>{
+ const changed=page!==i;page=i;
+ if(changed&&i===2&&!playing&&frame===currentFrames().length-1)run(0);
+ sync();
+}));
+const picks=model.buttons.map((b,i)=>hitBox(b,model.routes[i].name,()=>{id=i;run(0);sync()}));
+const redBox=[6,198,85,38],blueBox=[96,198,85,38],selectBox=[346,198,128,38];
+const actions=[hitBox(redBox,'Red',()=>{blue[id]=false;sync()}),hitBox(blueBox,'Blue',()=>{blue[id]=true;sync()}),hitBox(selectBox,'Select autonomous routine',()=>{selected=id;sync()})];
+function currentFrames(){return model.routes[id].frames}
+function run(i){frame=i;playing=true;started=performance.now()-50*frame}
+function sync(){
+ tabs.forEach((e,i)=>e.setAttribute('aria-pressed',page===i?'true':'false'));
+ picks.forEach((e,i)=>{
+   e.hidden=page!==0;e.setAttribute('aria-pressed',id===i?'true':'false');
+   e.setAttribute('aria-label',model.routes[i].name+', '+(blue[i]?'blue':'red')+(selected===i?', selected':''));
+ });
+ actions.forEach(e=>e.hidden=page!==0);
+ $('#playback').hidden=page===1;$('#legend').hidden=page!==0;
+ $('#title').textContent=['Tiles  /  '+model.routes[id].name,'Motors  /  Sample temperatures','Odom  /  '+model.routes[id].name+' simulation'][page];
+ $('#info').textContent=[
+ 'Tap a tile to preview its route. Red and Blue recolor the highlighted tile. Select confirms the routine. Open Edit auton code below to change the path. Switching tabs keeps your selection.',
+ 'Left Drive, Right Drive and Cascade stay together. Extra motors appear separately by port. Temperatures here are simulated and refresh twice a second. The scale runs from 0 to 70 °C.',
+ 'These coordinates follow the previewed route. Drag the timeline to inspect a turn. The V5 reads live drivetrain and IMU odometry instead. X and Y are in inches, with clockwise headings in degrees.'
+ ][page];
+ $('#status').textContent=names[page]+'. Auton: '+(selected<0?'none':model.routes[selected].name)+'. Preview: '+model.routes[id].name;
+ timeline.max=currentFrames().length-1;showEditor();render()
+}
+function tiles(){
+ model.buttons.forEach((b,i)=>{
+   const [x,y,w,h]=b;
+   if(i===id)rect([x-2,y-2,w+4,h+4],ink,8);
+   rect(b,blue[i]?azure:red);text(b,model.routes[i].name,ink,16,600);
+   if(i===selected)rect([x+w/2-10,y+h-6,20,3],mint,1)
+ });
+ const [ox,oy,w,h]=model.map,f=currentFrames(),[x,y,a,k,,msg]=f.at(frame);
+ rect(model.map,panel);
+ ctx.save();ctx.translate(ox,oy);
+ for(let u=14;u<w-3;u+=22)line(u,4,u,h-5,grid,1);
+ for(let v=12;v<h-3;v+=22)line(4,v,w-5,v,grid,1);
+ for(const [px,py,u,v,step,rev] of model.routes[id].path){
+   if(u!==px||v!==py)line(px,py,u,v,step>k?'#6684a6':rev?gold:mint,rev?2:4);
+ }
+ rect([f.at(0)[0]-3,f.at(0)[1]-3,7,7],ink,3);
+ ctx.translate(x,y);ctx.rotate(a*rad);
+ for(let s of [-1,1])line(0,-9,s*6,6,ink,4);
+ ctx.restore();
+ rect(redBox,red);text(redBox,'Red');rect(blueBox,azure);text(blueBox,'Blue');
+ text([183,198,160,38],msg);rect(selectBox,mint);text(selectBox,selected===id?'Selected':'Select',base,14,600)
+}
+let extra=false,motorPage=0;
+const prev=hitBox([6,202,100,36],'Previous motors',()=>{motorPage=0;render()});
+const next=hitBox([374,202,100,36],'Next motors',()=>{motorPage=1;render()});
+$('#example').onclick=()=>{extra=!extra;motorPage=+extra;sync()};
+function motors(){
+ const initial=[38.2,37.8,41.5,39.7,33.8,31.1,35.6,34.0,35.2,31.6];
+ const t=Math.floor(performance.now()/500)*.13;
+ const h=extra?40:49;
+ function row(x,y,height,index,accent){
+   const [port,name]=model.motors[index]||[index-5,'Solo motor'];
+   const temp=initial[index]+1.2*Math.sin(t+index*1.7);
+   const b=height-4,center=y+Math.floor((b-3)/2);
+   rect([x,y,231,b],panel);rect([x+6,center-10,42,21],grid,4);
+   text([x+6,center-10,42,21],'P'+port,muted);
+   text([x+50,center-11,91,23],name);text([x+141,center-11,86,23],temp.toFixed(1)+'°C',ink,height<35?16:18,600);
+   rect([x+7,y+b-5,217,3],grid,1);rect([x+7,y+b-5,217*temp/70,3],accent,1);
+ }
+ function group(x,y,count,idx,label,color){
+   const top=extra?18:count===2?22:24, pitch=Math.floor((count*h-top)/count);
+   text([x,y,231,top],label,color,13,600);
+   for(let i=0;i<count;i++)row(x,y+top+pitch*i,pitch,idx+i,color);
+ }
+ if(!motorPage){
+   group(6,42,2,0,'LEFT DRIVE',mint);group(6,42+2*h,2,2,'RIGHT DRIVE',mint);group(243,42,4,4,'CASCADE',sky);
+ }else{
+   row(6,42,h,8,gold);row(6,42+h,h,9,gold);
+ }
+ if(extra){
+   rect([6,202,100,36],grid);text([6,202,100,36],'Previous',motorPage?ink:muted);
+   rect([374,202,100,36],grid);text([374,202,100,36],'Next',motorPage?muted:ink);
+   text([108,202,264,36],'Motors    '+(motorPage+1)+' / 2',muted);
+ }
+}
+function odom(){
+ const [,,heading,,,,x,y]=currentFrames().at(frame);
+ const readings=[x.toFixed(2)+' in',y.toFixed(2)+' in',heading.toFixed(1)+'°'];
+ ['X','Y','Heading'].forEach((name,i)=>{
+   const top=44+66*i;rect([6,top,254,60],panel);
+   text([9,top,79,60],name,i===1?sky:mint);text([87,top,168,60],readings[i],ink,24,600)
+ });
+ rect([266,44,208,192],panel);
+ text([340,46,60,20],'0°',muted);text([269,116,47,22],'-90°',muted);
+ text([425,116,46,22],'90°',muted);text([340,188,60,20],'180°',muted);
+ ctx.save();ctx.translate(370,127);
+ for(let i=0;i<36;i++){
+   const s=55-(i%9===0?11:i%3===0?7:4);
+   line(0,-55,0,-s,i%9===0?ink:'#50708e',2);ctx.rotate(10*rad)
+ }
+ ctx.rotate(heading*rad);
+ line(0,0,0,31,'#51708d',5);line(0,0,0,-38,mint,5);
+ for(let k of [-1,1])line(0,-38,k*9,-25,mint,4);
+ rect([-5.5,-5.5,11,11],ink,5.5);ctx.restore();
+ text([268,209,204,24],'Simulated pose',mint)
+}
+function render(){
+ prev.hidden=next.hidden=page!==1||!extra;prev.disabled=!motorPage;next.disabled=!!motorPage;
+ $('#example').hidden=page!==1;
+ $('#example').textContent=extra?'Restore team motors':'Try two extra solo motors';
+ rect([0,0,480,240],base,0);
+ text([0,2,68,36],'5763X',mint,14,700);
+ model.tabs.forEach((b,i)=>{rect(b,page===i?mint:grid);text(b,names[i],page===i?base:ink,14,600)});
+ text([322,2,157,36],'Auton: '+(selected<0?'none':model.routes[selected].name),selected<0?muted:mint);
+ [tiles,motors,odom][page]();
+ timeline.value=frame;
+ play.textContent=playing?'Pause':frame===currentFrames().length-1?'Replay':'Play';
+ clock.textContent=(frame*.05).toFixed(1)+' / '+((currentFrames().length-1)*.05).toFixed(1)+' s'
+}
+timeline.oninput=()=>{playing=false;frame=Number(timeline.value);render()};
+play.onclick=()=>{if(playing)playing=false;else run(frame===currentFrames().length-1?0:frame);render()};
+let lastTemp=0;
+function tick(){
+ const time=performance.now();
+ if(playing){
+   frame=Math.max(0,Math.min(currentFrames().length-1,Math.floor((time-started)/50)));
+   if(frame===currentFrames().length-1)playing=false;
+   if(page!==1)render();
+ }
+ if(page===1&&time-lastTemp>=500){lastTemp=time;render()}
+}
+const entry=$('#commands'), statusLine=$('#message');
+let drafts=model.routes.map(r=>r.body), saved=readHeader(original), problems=Array(6).fill('');
+function showEditor(){
+ $('#editor').hidden=page===1;
+ $('#routine').textContent=model.routes[id].name+'  /  Commands';
+ if(entry.value!==drafts[id])entry.value=drafts[id];
+ const warning=problems[id]|| (problems.some(Boolean)?'Fix the code on '+model.routes[problems.findIndex(Boolean)].name+' before saving.':'');
+ $('#save').disabled=problems.some(Boolean);
+ statusLine.style.color=warning?gold:muted;
+ statusLine.textContent=warning||'Preview updated  ·  '+((currentFrames().length-1)*.05).toFixed(2)+' s estimated';
+}
+entry.oninput=()=>{
+ drafts[id]=entry.value;
+ try{
+   const route=makeRoute({name:model.routes[id].name,body:drafts[id]});
+   model.routes[id]=route;problems[id]='';playing=false;frame=currentFrames().length-1;
+   sync();
+ }catch(err){
+   problems[id]=err.message+' Showing the last valid preview.';showEditor();
+ }
+};
+$('#reset').onclick=()=>{entry.value=saved[id].body;entry.oninput()};
+$('#load').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+ let file=e.target.files[0];if(!file)return;
+ try{
+   if(file.size>256000)throw Error('Choose a smaller auton header.');
+   const src=readHeader(await file.text()), loaded=src.map(makeRoute);
+   if(drafts.some((v,i)=>v!==saved[i].body)&&!confirm('Replace your current edits with all six routines from the file?'))return;
+   saved=src;drafts=saved.map(r=>r.body);problems.fill('');model.routes=loaded;
+   playing=false;frame=currentFrames().length-1;selected=-1;sync();
+ }catch(err){statusLine.style.color=gold;statusLine.textContent=err.message}
+ finally{e.target.value=''}
+};
+$('#save').onclick=()=>{
+ if(problems.some(Boolean))return;
+ const text=writeHeader(model.routes);
+ const url=URL.createObjectURL(new Blob([text],{type:'text/plain'})),link=document.createElement('a');
+ link.href=url;link.download='auton_code.hpp';link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+
+sync();setInterval(tick,50);
+</script>
+</body>
+</html>
