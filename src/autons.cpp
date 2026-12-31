@@ -13,7 +13,7 @@
 // These constants are for the extra EZ examples below. Edit the six tiles in include/auton_code.hpp.
 const int DRIVE_SPEED = 127;
 const int TURN_SPEED = 90;
-const int SWING_SPEED = 127;
+const int SWING_SPEED = 120;
 
 
 
